@@ -55,8 +55,9 @@ namespace Operations
                 }
                 Vector3 spawnerPos = SpawnerPosition();
                 string rewardType = current_spawnedObject.name.Replace("(Clone)", "");
+                string idLabel = attachedObjectDetails.obj is TriggerVolume ? "TriggerZoneID" : "SpawnerButtonID";
                 string spawnerInfo =
-                    $"SpawnerButtonID:{attachedObjectDetails.ID}, Position:{spawnerPos.x},{spawnerPos.y},{spawnerPos.z}, RewardType:{rewardType}";
+                    $"{idLabel}:{attachedObjectDetails.ID}, Position:{spawnerPos.x},{spawnerPos.y},{spawnerPos.z}, RewardType:{rewardType}";
                 Debug.Log($"Logging SpawnerButton Info: {spawnerInfo}");
                 // A spawned reward is an arena-wide event, so every agent's log records it
                 foreach (TrainingAgent agent in trainingArena.Agents)

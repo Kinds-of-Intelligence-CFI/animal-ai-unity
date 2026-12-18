@@ -427,7 +427,7 @@ public class AgentZoneTests
         Application.logMessageReceived -= collect;
 
         Assert.AreEqual(1, spawnerInfo.Count, "The visitor coming into the zone spawns the goal");
-        Match logged = Regex.Match(spawnerInfo[0], @"SpawnerButtonID:toggler, Position:([^,]+),([^,]+),([^,]+), RewardType:GoodGoal");
+        Match logged = Regex.Match(spawnerInfo[0], @"TriggerZoneID:toggler, Position:([^,]+),([^,]+),([^,]+), RewardType:GoodGoal");
         Assert.IsTrue(logged.Success, spawnerInfo[0]);
         Vector3 loggedPosition = new Vector3(
             float.Parse(logged.Groups[1].Value),

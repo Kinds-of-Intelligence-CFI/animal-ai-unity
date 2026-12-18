@@ -55,6 +55,47 @@ public class ToggleObjectTests
         );
     }
 
+    [UnityTest]
+    public IEnumerator TestSpawnerInfoLabelsTheIDAsASpawnerButtons_WhenNotOnAZone()
+    {
+        yield return TestSpawnerInfoLabel(false, "SpawnerButtonID:test, Position:");
+    }
+
+    [UnityTest]
+    public IEnumerator TestSpawnerInfoLabelsTheIDAsATriggerZones_WhenOnAZone()
+    {
+        yield return TestSpawnerInfoLabel(true, "TriggerZoneID:test, Position:");
+    }
+
+    /// <summary>
+    /// Spawns a goal from an operation, attached to a zone if <paramref name="onZone"/>, and checks how the
+    /// spawner info logged for it starts.
+    /// </summary>
+    private IEnumerator TestSpawnerInfoLabel(bool onZone, string expectedStart)
+    {
+        yield return null;
+
+        initialiseTestAgent();
+        MonoBehaviour host = onZone ? new GameObject("TempZoneHost").AddComponent<TriggerVolume>() : null;
+        const string logPrefix = "Logging SpawnerButton Info: ";
+        List<string> spawnerInfo = new List<string>();
+        Application.LogCallback collect = (message, stackTrace, type) =>
+        {
+            if (message.StartsWith(logPrefix))
+            {
+                spawnerInfo.Add(message.Substring(logPrefix.Length));
+            }
+        };
+        Application.logMessageReceived += collect;
+
+        ToggleObject operation = GetToggleObjectOperation("GoodGoal", false, host);
+        operation.execute(agent);
+        Application.logMessageReceived -= collect;
+
+        Assert.AreEqual(1, spawnerInfo.Count, "Spawning a goal should log its spawner info once");
+        StringAssert.StartsWith(expectedStart, spawnerInfo[0]);
+    }
+
     private IEnumerator TestDespawnObject(
         string objectTypeName
     )
@@ -145,7 +186,8 @@ public class ToggleObjectTests
         agentRigidBody.angularVelocity = Vector3.zero;
     }
 
-    private ToggleObject GetToggleObjectOperation(string objectTypeName, bool initiallyPresent)
+    /// <param name="host">The object the operation is attached to; the operation itself if null.</param>
+    private ToggleObject GetToggleObjectOperation(string objectTypeName, bool initiallyPresent, MonoBehaviour host = null)
     {
         // Create a temporary GameObject to host the SpawnReward operation
         GameObject tempOperationHost = new GameObject("TempOperationHost");
@@ -154,7 +196,7 @@ public class ToggleObjectTests
 
         // Initialize with dummy details since we're not attached to a specific object
         AttachedObjectDetails details = new AttachedObjectDetails{
-            obj = despawnOperation,
+            obj = host != null ? host : despawnOperation,
             ID = "test",
             location = Vector3.zero
         };
