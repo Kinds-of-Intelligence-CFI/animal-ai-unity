@@ -405,6 +405,43 @@ public class AgentZoneTests
         Assert.AreEqual(0, SpawnedWalls().Length, "Coming in again despawns the wall");
     }
 
+    [UnityTest]
+    public IEnumerator ToggleObject_OnAZone_LogsWhereTheZoneIsWhenTheGoalIsSpawned()
+    {
+        yield return LoadConfiguration("test_configs/agent_zones/agent_zone_toggle_goal");
+        TrainingAgent owner = _arena.Agents[0];
+        TrainingAgent visitor = _arena.Agents[1];
+        List<string> spawnerInfo = new List<string>();
+        Application.LogCallback collect = (message, stackTrace, type) =>
+        {
+            if (message.StartsWith("Logging SpawnerButton Info: "))
+            {
+                spawnerInfo.Add(message);
+            }
+        };
+        Application.logMessageReceived += collect;
+
+        /* The owner walks off, taking its zone with it, before the visitor arrives */
+        yield return Teleport(owner, 20f, 10f);
+        yield return Teleport(visitor, 23f, 10f);
+        Application.logMessageReceived -= collect;
+
+        Assert.AreEqual(1, spawnerInfo.Count, "The visitor coming into the zone spawns the goal");
+        Match logged = Regex.Match(spawnerInfo[0], @"SpawnerButtonID:toggler, Position:([^,]+),([^,]+),([^,]+), RewardType:GoodGoal");
+        Assert.IsTrue(logged.Success, spawnerInfo[0]);
+        Vector3 loggedPosition = new Vector3(
+            float.Parse(logged.Groups[1].Value),
+            float.Parse(logged.Groups[2].Value),
+            float.Parse(logged.Groups[3].Value)
+        );
+        Assert.Less(
+            Vector3.Distance(loggedPosition, owner.transform.position),
+            0.1f,
+            "The position logged is the zone's when the goal is spawned, not where the owner started"
+        );
+        Assert.Greater(Vector3.Distance(loggedPosition, new Vector3(10f, loggedPosition.y, 20f)), 5f);
+    }
+
     private static GameObject[] SpawnedWalls()
     {
         return GameObject.FindGameObjectWithTag("spawnedObjects").transform

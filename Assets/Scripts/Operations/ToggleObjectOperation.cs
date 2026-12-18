@@ -53,7 +53,7 @@ namespace Operations
                 if (string.IsNullOrEmpty(attachedObjectDetails.ID)) {
                     Debug.LogWarning("Spawn Object Operation attached object details not initialised: spawn details will not be logged in the CSV");
                 }
-                Vector3 spawnerPos = attachedObjectDetails.location;
+                Vector3 spawnerPos = SpawnerPosition();
                 string rewardType = current_spawnedObject.name.Replace("(Clone)", "");
                 string spawnerInfo =
                     $"SpawnerButtonID:{attachedObjectDetails.ID}, Position:{spawnerPos.x},{spawnerPos.y},{spawnerPos.z}, RewardType:{rewardType}";
@@ -66,6 +66,19 @@ namespace Operations
 
                 RewardSpawned?.Invoke(current_spawnedObject);
             }
+        }
+
+        /// <summary>
+        /// The position logged for the object this operation is attached to. A zone carried by an agent
+        /// moves with it, so its position is read when the object is spawned.
+        /// </summary>
+        private Vector3 SpawnerPosition()
+        {
+            if (attachedObjectDetails.obj is TriggerVolume volume && volume.Owner != null)
+            {
+                return volume.transform.position;
+            }
+            return attachedObjectDetails.location;
         }
 
         private void despawnObject()
