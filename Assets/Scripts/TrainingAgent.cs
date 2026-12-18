@@ -1,6 +1,7 @@
 using System.Linq;
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using Random = UnityEngine.Random;
 using Unity.MLAgents;
@@ -83,6 +84,12 @@ public class TrainingAgent : Agent, IPrefab
     private bool _isMovementFrozen = false;
     private bool _isHealthFrozen = false;
     private Coroutine _unfreezeCountdown;
+
+    /// <summary>Whether the agent has been taken out of the arena (see <see cref="SetVanished"/>).</summary>
+    public bool IsVanished { get; private set; }
+    /* The renderers and colliders SetVanished switched off */
+    private readonly List<Renderer> _hiddenRenderers = new List<Renderer>();
+    private readonly List<Collider> _disabledColliders = new List<Collider>();
 
     private bool _nextUpdateCompleteArena = false;
     private bool _episodeInProgress = false;
@@ -290,10 +297,71 @@ public class TrainingAgent : Agent, IPrefab
         if (updateHealthFreeze) {
             _isHealthFrozen = freeze;
         }
-        if (freeze)
+        /* A kinematic (vanished) body has no velocity to clear */
+        if (freeze && !_rigidBody.isKinematic)
         {
             _rigidBody.linearVelocity = Vector3.zero;
             _rigidBody.angularVelocity = Vector3.zero;
+        }
+    }
+
+    /// <summary>
+    /// Takes the agent out of the arena without ending its episode (true), or brings it back (false). A
+    /// vanished agent is invisible, collides with nothing, is seen by no ray or zone, and carries no zone;
+    /// it still observes and receives actions, so freeze it as well. Its zone comes back when the arena
+    /// builder next places it.
+    /// </summary>
+    public void SetVanished(bool vanished)
+    {
+        if (vanished == IsVanished)
+        {
+            return;
+        }
+        IsVanished = vanished;
+
+        if (!vanished)
+        {
+            _hiddenRenderers.ForEach(hidden => hidden.enabled = true);
+            _hiddenRenderers.Clear();
+            _disabledColliders.ForEach(disabled => disabled.enabled = true);
+            _disabledColliders.Clear();
+            _rigidBody.isKinematic = false;
+            return;
+        }
+
+        /* Disabling a collider raises no OnTriggerExit, so leave every zone explicitly */
+        foreach (TriggerVolume volume in FindObjectsByType<TriggerVolume>(FindObjectsSortMode.None))
+        {
+            volume.Remove(this);
+        }
+        AgentZone zone = AgentZone.Of(this);
+        if (zone != null && zone.gameObject.activeSelf)
+        {
+            zone.Volume.RemoveAll();
+            zone.gameObject.SetActive(false);
+        }
+
+        /* Kinematic, so the body stays where it is with no collider to rest on */
+        _rigidBody.linearVelocity = Vector3.zero;
+        _rigidBody.angularVelocity = Vector3.zero;
+        _rigidBody.isKinematic = true;
+
+        /* Only what is enabled now is switched off, so bringing the agent back restores exactly that */
+        foreach (Renderer shown in GetComponentsInChildren<Renderer>())
+        {
+            if (shown.enabled)
+            {
+                shown.enabled = false;
+                _hiddenRenderers.Add(shown);
+            }
+        }
+        foreach (Collider solid in GetComponentsInChildren<Collider>())
+        {
+            if (solid.enabled)
+            {
+                solid.enabled = false;
+                _disabledColliders.Add(solid);
+            }
         }
     }
 

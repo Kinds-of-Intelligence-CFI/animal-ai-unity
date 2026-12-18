@@ -148,10 +148,21 @@ namespace ArenasParameters
     {
         /// The episode ends for every agent as soon as any agent finishes.
         Any,
-        /// The episode ends once every agent has finished; finished agents are frozen until then.
+        /// The episode ends once every agent has finished; finished agents wait until then.
         All,
-        /// The episode ends when one named agent finishes; other agents that finish are frozen until then.
+        /// The episode ends when one named agent finishes; other agents that finish wait until then.
         Agent,
+    }
+
+    /// <summary>
+    /// What happens to an agent that finishes before the arena episode ends.
+    /// </summary>
+    public enum FinishedAgentPolicy
+    {
+        /// The agent is frozen, hidden and taken out of the physics scene until the episode ends.
+        Vanish,
+        /// The agent stays where it is, frozen, until the episode ends.
+        Freeze,
     }
 
     public class ArenaConfiguration
@@ -169,6 +180,7 @@ namespace ArenasParameters
         public EpisodeEndPolicy episodeEndPolicy = EpisodeEndPolicy.Any;
         /// <summary>Index of the agent whose finish ends the episode under EpisodeEndPolicy.Agent; -1 otherwise.</summary>
         public int episodeEndAgent = -1;
+        public FinishedAgentPolicy finishedAgentPolicy = FinishedAgentPolicy.Vanish;
 
         /// <summary>
         /// The arena's Agent items in order: item k describes agent k. Empty when the arena doesn't
@@ -232,6 +244,7 @@ namespace ArenasParameters
             randomSeed = yamlArena.randomSeed;
             this.mergeNextArena = yamlArena.mergeNextArena;
             SetEpisodeEnd(yamlArena.episodeEnd);
+            finishedAgentPolicy = ParseFinishedAgentPolicy(yamlArena.finishedAgents);
 
             ValidateAgentTeams();
             ValidateAgentZones();
@@ -317,6 +330,21 @@ namespace ArenasParameters
             }
             episodeEndPolicy = EpisodeEndPolicy.Agent;
             episodeEndAgent = agentIndex;
+        }
+
+        private static FinishedAgentPolicy ParseFinishedAgentPolicy(string value)
+        {
+            switch (value)
+            {
+                case "vanish":
+                    return FinishedAgentPolicy.Vanish;
+                case "freeze":
+                    return FinishedAgentPolicy.Freeze;
+                default:
+                    throw new ArgumentException(
+                        $"Invalid finishedAgents value '{value}'. Expected 'vanish' or 'freeze'."
+                    );
+            }
         }
 
         private void ValidateAgentTeams()

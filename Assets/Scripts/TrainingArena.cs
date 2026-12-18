@@ -244,6 +244,7 @@ public class TrainingArena : MonoBehaviour
 
         CancelPendingEpisodeEnd();
         _finishedAgents.Clear();
+        BringBackVanishedAgents();
 
         CleanUpSpawnedObjects();
 
@@ -274,6 +275,7 @@ public class TrainingArena : MonoBehaviour
         {
             agent.FreezeAgent(false);
         }
+        BringBackVanishedAgents();
 
         CleanUpSpawnedObjects();
 
@@ -294,6 +296,18 @@ public class TrainingArena : MonoBehaviour
         CleanupRewards();
 
         NotifyArenaChange();
+    }
+
+    /// <summary>
+    /// Brings back every agent that vanished when it finished early. Called before the arena is built,
+    /// which needs the agents' bodies back to place them.
+    /// </summary>
+    private void BringBackVanishedAgents()
+    {
+        foreach (TrainingAgent agent in _agents)
+        {
+            agent.SetVanished(false);
+        }
     }
 
     public GameObject AddNewItemToArena(YAMLDefs.Item spawnable)
@@ -618,7 +632,8 @@ public class TrainingArena : MonoBehaviour
     /// <summary>
     /// Called by an agent when it has finished the current arena (see <see cref="AgentFinishReason"/>).
     /// Depending on the arena's episode end policy this ends the episode straight away or waits for
-    /// other agents to finish. A finished agent is frozen until the episode ends.
+    /// other agents to finish. A finished agent is frozen until the episode ends, and vanishes from the
+    /// arena if the arena's finished agent policy says so.
     /// </summary>
     public void OnAgentFinished(TrainingAgent agent, AgentFinishReason reason)
     {
@@ -636,6 +651,10 @@ public class TrainingArena : MonoBehaviour
         {
             /* The others play on, so this agent waits, frozen, until the episode ends */
             agent.FreezeAgent(true);
+            if (_arenaConfiguration.finishedAgentPolicy == FinishedAgentPolicy.Vanish)
+            {
+                agent.SetVanished(true);
+            }
             return;
         }
 

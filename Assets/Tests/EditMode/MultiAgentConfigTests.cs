@@ -168,6 +168,56 @@ public class MultiAgentConfigTests
     }
 
     [Test]
+    public void FinishedAgentPolicy_DefaultsToVanish()
+    {
+        Assert.AreEqual(FinishedAgentPolicy.Vanish, Configuration().finishedAgentPolicy);
+    }
+
+    [Test]
+    public void FinishedAgentPolicy_ParsesFreeze()
+    {
+        Arena arena = new Arena { finishedAgents = "freeze" };
+        ArenasConfigurations configurations = new ArenasConfigurations();
+        configurations.Add(0, arena);
+        Assert.AreEqual(FinishedAgentPolicy.Freeze, configurations.configurations[0].finishedAgentPolicy);
+    }
+
+    [TestCase("hide")]
+    [TestCase("Freeze")]
+    [TestCase(" vanish")]
+    [TestCase("")]
+    [TestCase(null)]
+    public void FinishedAgentPolicy_RejectsAnythingButExactlyVanishOrFreeze(string value)
+    {
+        Arena arena = new Arena { finishedAgents = value };
+        ArenasConfigurations configurations = new ArenasConfigurations();
+        Assert.Throws<ArgumentException>(() => configurations.Add(0, arena));
+    }
+
+    [Test]
+    public void Deserialize_ReadsFinishedAgents()
+    {
+        string yaml =
+            @"
+        !ArenaConfig
+        arenas:
+          0: !Arena
+            episodeEnd: all
+            finishedAgents: freeze
+            items:
+            - !Item
+              name: Agent
+            - !Item
+              name: Agent";
+
+        ArenaConfig arenaConfig = _yamlReader.deserializer.Deserialize<ArenaConfig>(yaml);
+        ArenasConfigurations configurations = new ArenasConfigurations();
+        configurations.UpdateWithYAML(arenaConfig);
+
+        Assert.AreEqual(FinishedAgentPolicy.Freeze, configurations.configurations[0].finishedAgentPolicy);
+    }
+
+    [Test]
     public void Validation_RejectsSeveralTeamsForOneAgent()
     {
         Assert.Throws<ArgumentException>(() => Configuration(ItemNamedAgent(teams: new List<int> { 0, 1 })));

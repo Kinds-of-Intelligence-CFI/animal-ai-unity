@@ -585,7 +585,81 @@ public class AgentZoneTests
     }
 
     [UnityTest]
-    public IEnumerator AFinishedOwner_KeepsItsZoneActive_UnderEpisodeEndAll()
+    public IEnumerator AVanishedAgent_LeavesTheZoneItIsIn_AndCannotTriggerItAgain()
+    {
+        yield return LoadConfiguration("test_configs/agent_zones/agent_zone_vanish");
+        TrainingAgent owner = _arena.Agents[0];
+        TrainingAgent visitor = _arena.Agents[1];
+        AgentZone zone = AgentZone.Of(owner);
+        RecordingOperation recorder = Record(zone);
+
+        yield return Teleport(visitor, 13f, 20f);
+        CollectionAssert.AreEqual(new[] { visitor }, recorder.Executed);
+
+        /* The visitor finishes inside the zone and vanishes */
+        visitor.UpdateHealth(1f, andCompleteArena: true);
+        Assert.IsTrue(visitor.IsVanished);
+        CollectionAssert.AreEqual(new[] { visitor }, recorder.Completed, "Vanishing counts as leaving the zone");
+        Assert.IsFalse(zone.Volume.IsAgentInZone);
+
+        /* The owner walks off and comes back over the spot where the visitor vanished */
+        yield return Teleport(owner, 25f, 30f);
+        yield return Teleport(owner, 12f, 20f);
+        yield return SettlePhysics(5);
+        Assert.AreEqual(1, recorder.Executed.Count, "A vanished agent should not trigger a zone that passes over it");
+        Assert.IsFalse(zone.Volume.IsAgentInZone);
+    }
+
+    [UnityTest]
+    public IEnumerator AVanishedOwner_TakesItsZoneWithIt_UntilTheNextEpisode()
+    {
+        yield return LoadConfiguration("test_configs/agent_zones/agent_zone_vanish");
+        TrainingAgent owner = _arena.Agents[0];
+        TrainingAgent visitor = _arena.Agents[1];
+        AgentZone zone = AgentZone.Of(owner);
+        RecordingOperation recorder = Record(zone);
+
+        yield return Teleport(visitor, 13f, 20f);
+        CollectionAssert.AreEqual(new[] { visitor }, recorder.Executed);
+
+        owner.UpdateHealth(1f, andCompleteArena: true);
+        Assert.IsTrue(owner.IsVanished);
+        Assert.IsFalse(zone.gameObject.activeInHierarchy, "A vanished agent carries no zone");
+        CollectionAssert.AreEqual(new[] { visitor }, recorder.Completed, "The zone going counts as the visitor leaving it");
+
+        yield return Teleport(visitor, 20f, 20f);
+        yield return Teleport(visitor, 13f, 20f);
+        Assert.AreEqual(1, recorder.Executed.Count, "Nothing should run where the zone used to be");
+
+        /* The visitor finishes too, so the episode ends and the arena is rebuilt */
+        visitor.UpdateHealth(1f, andCompleteArena: true);
+        yield return null;
+        Assert.IsFalse(owner.IsVanished);
+        Assert.IsTrue(zone.gameObject.activeInHierarchy, "The zone is back for the next episode");
+    }
+
+    [UnityTest]
+    public IEnumerator AVanishedAgent_IsNotSeenByRays()
+    {
+        /* Agent 1 faces agent 0 across 20m */
+        yield return LoadConfiguration("test_configs/agent_zones/agent_zone_vanish");
+        yield return new WaitForFixedUpdate();
+        TrainingAgent vanishing = _arena.Agents[0];
+        TrainingAgent observer = _arena.Agents[1];
+        RayPerceptionSensorComponent3D raySensor = observer.GetComponent<RayPerceptionSensorComponent3D>();
+        RayPerceptionOutput.RayOutput middleRay = RayPerceptionSensor.Perceive(raySensor.GetRayPerceptionInput(), false).RayOutputs[0];
+        Assert.AreSame(vanishing.gameObject, middleRay.HitGameObject, "The middle ray should hit the other agent to begin with");
+
+        vanishing.UpdateHealth(1f, andCompleteArena: true);
+        yield return new WaitForFixedUpdate();
+
+        middleRay = RayPerceptionSensor.Perceive(raySensor.GetRayPerceptionInput(), false).RayOutputs[0];
+        Assert.AreNotSame(vanishing.gameObject, middleRay.HitGameObject, "The middle ray should pass through where the agent was");
+        Assert.AreNotEqual(raySensor.DetectableTags.IndexOf("agent"), middleRay.HitTagIndex);
+    }
+
+    [UnityTest]
+    public IEnumerator AFinishedOwner_KeepsItsZoneActive_UnderFinishedAgentsFreeze()
     {
         yield return LoadConfiguration("test_configs/agent_zones/agent_zone_all");
         TrainingAgent owner = _arena.Agents[0];

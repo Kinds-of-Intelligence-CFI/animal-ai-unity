@@ -327,6 +327,54 @@ public class MultiAgentArenaTests
     }
 
     [UnityTest]
+    public IEnumerator FinishedAgent_VanishesByDefault_UntilTheEpisodeEnds()
+    {
+        yield return LoadConfiguration("test_configs/multi_agent_all");
+        TrainingAgent first = _arena.Agents[0];
+        TrainingAgent second = _arena.Agents[1];
+        Vector3 position = first.transform.position;
+
+        first.UpdateHealth(1f, andCompleteArena: true);
+
+        Assert.IsTrue(first.IsVanished);
+        Assert.IsFalse(first.GetComponent<Renderer>().enabled, "A vanished agent is invisible");
+        Assert.IsFalse(first.GetComponent<Collider>().enabled, "A vanished agent collides with nothing");
+        Assert.IsFalse(second.IsVanished, "The agent still playing is untouched");
+        Assert.IsTrue(second.GetComponent<Collider>().enabled);
+
+        for (int i = 0; i < 10; i++)
+        {
+            yield return new WaitForFixedUpdate();
+        }
+        Assert.Less(Vector3.Distance(first.transform.position, position), 0.01f, "A vanished agent stays where it was");
+
+        /* The episode ends and the arena is rebuilt */
+        second.UpdateHealth(1f, andCompleteArena: true);
+        yield return null;
+
+        Assert.IsFalse(first.IsVanished);
+        Assert.IsTrue(first.GetComponent<Renderer>().enabled);
+        Assert.IsTrue(first.GetComponent<Collider>().enabled);
+        Assert.IsFalse(first.GetComponent<Rigidbody>().isKinematic);
+        Assert.Less(Vector3.Distance(first.transform.position, new Vector3(10, first.transform.position.y, 20)), 0.5f);
+    }
+
+    [UnityTest]
+    public IEnumerator FinishedAgent_StaysInTheArena_UnderFinishedAgentsFreeze()
+    {
+        yield return LoadConfiguration("test_configs/multi_agent_freeze");
+        TrainingAgent first = _arena.Agents[0];
+        int[] episodeEnds = CountEpisodeEnds(first, _arena.Agents[1]);
+
+        first.UpdateHealth(1f, andCompleteArena: true);
+
+        Assert.AreEqual(0, episodeEnds[0], "The episode should not end until every agent has finished");
+        Assert.IsFalse(first.IsVanished);
+        Assert.IsTrue(first.GetComponent<Renderer>().enabled);
+        Assert.IsTrue(first.GetComponent<Collider>().enabled);
+    }
+
+    [UnityTest]
     public IEnumerator AgentPolicy_EndsTheEpisodeOnlyWhenTheNamedAgentFinishes()
     {
         /* multi_agent_end_agent sets episodeEnd: 1 */

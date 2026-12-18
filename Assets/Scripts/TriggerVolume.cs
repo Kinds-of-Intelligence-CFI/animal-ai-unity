@@ -80,6 +80,27 @@ public class TriggerVolume : MonoBehaviour
         _agentsInZone.Clear();
     }
 
+    /// <summary>
+    /// Treats <paramref name="agent"/> as having left the zone, running completeExecution if the operations
+    /// had been executed for it. For an agent that vanishes: disabling its colliders raises no OnTriggerExit.
+    /// </summary>
+    public void Remove(TrainingAgent agent)
+    {
+        if (_overlapping.Remove(agent))
+        {
+            SetInZone(agent, false);
+        }
+    }
+
+    /// <summary>Treats every agent as having left the zone (see <see cref="Remove"/>).</summary>
+    public void RemoveAll()
+    {
+        foreach (TrainingAgent agent in new List<TrainingAgent>(_overlapping))
+        {
+            Remove(agent);
+        }
+    }
+
     private void OnTriggerEnter(Collider other)
     {
         TrainingAgent agent = AgentFrom(other);

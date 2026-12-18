@@ -113,6 +113,12 @@ namespace YAMLDefs
         /// (e.g. 1) ends it when that agent finishes.
         /// </summary>
         public string episodeEnd { get; set; } = "any";
+
+        /// <summary>
+        /// What happens to an agent that finishes before the arena episode ends: "vanish" (default) removes
+        /// it from the arena until the episode ends; "freeze" leaves it in place, unable to move.
+        /// </summary>
+        public string finishedAgents { get; set; } = "vanish";
     }
 
     /// <summary>

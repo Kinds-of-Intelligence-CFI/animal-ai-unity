@@ -1,11 +1,12 @@
-# Agent zones under episodeEnd: all, where an agent that finishes waits frozen: agent 0's zone should
-# keep working after agent 0 has finished. Used by AgentZoneTests.
+# Agent zones under episodeEnd: all with finishedAgents: freeze, where an agent that finishes waits
+# frozen: agent 0's zone should keep working after agent 0 has finished. Used by AgentZoneTests.
 !ArenaConfig
 arenas:
   0: !Arena
     passMark: 0
     timeLimit: 250
     episodeEnd: all
+    finishedAgents: freeze
     items:
     - !Item
       name: Agent
