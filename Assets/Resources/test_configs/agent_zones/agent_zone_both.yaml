@@ -1,0 +1,31 @@
+# Agent zones: both agents carry a zone that rewards any other agent inside it every step. Agent 0's
+# is 3m and agent 1's is 1m, so agent 1 can be inside agent 0's zone without agent 0 being inside
+# agent 1's. They start 20m apart. Used by AgentZoneTests.
+!ArenaConfig
+arenas:
+  0: !Arena
+    passMark: 0
+    timeLimit: 250
+    items:
+    - !Item
+      name: Agent
+      positions:
+      - !Vector3 {x: 10, y: 0, z: 20}
+      rotations: [90]
+      zone:
+        radius: 3
+        triggerZoneID: large
+        operations:
+        - !grantContinuousReward
+          rewardPerStep: 0.1
+    - !Item
+      name: Agent
+      positions:
+      - !Vector3 {x: 30, y: 0, z: 20}
+      rotations: [270]
+      zone:
+        radius: 1
+        triggerZoneID: small
+        operations:
+        - !grantContinuousReward
+          rewardPerStep: 0.1

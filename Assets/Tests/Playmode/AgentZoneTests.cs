@@ -374,6 +374,122 @@ public class AgentZoneTests
     }
 
     [UnityTest]
+    public IEnumerator ToggleObject_OnAZone_SpawnsTheObjectOnOneEntry_AndDespawnsItOnTheNext()
+    {
+        yield return LoadConfiguration("test_configs/agent_zones/agent_zone_toggle");
+        TrainingAgent owner = _arena.Agents[0];
+        TrainingAgent visitor = _arena.Agents[1];
+        AgentZone zone = AgentZone.Of(owner);
+        Assert.IsInstanceOf<ToggleObject>(zone.Volume.Operations[0]);
+        yield return SettlePhysics(5);
+        Assert.AreEqual(0, SpawnedWalls().Length, "The wall isn't there until another agent comes into the zone");
+
+        yield return Teleport(visitor, owner.transform.position.x + 3f, owner.transform.position.z);
+        GameObject[] walls = SpawnedWalls();
+        Assert.AreEqual(1, walls.Length, "Coming into the zone spawns the wall");
+        Assert.Less(
+            Vector3.Distance(walls[0].transform.position, new Vector3(35f, walls[0].transform.position.y, 35f)),
+            0.5f,
+            "The wall is spawned at the position its Item gives, not at the zone"
+        );
+        yield return SettlePhysics(5);
+        Assert.AreEqual(1, SpawnedWalls().Length, "Staying inside doesn't toggle it again");
+
+        yield return Teleport(visitor, owner.transform.position.x + 10f, owner.transform.position.z);
+        yield return null;
+        Assert.AreEqual(1, SpawnedWalls().Length, "Leaving the zone doesn't toggle it back");
+
+        yield return Teleport(visitor, owner.transform.position.x + 3f, owner.transform.position.z);
+        /* A frame, for the destroyed wall to go */
+        yield return null;
+        Assert.AreEqual(0, SpawnedWalls().Length, "Coming in again despawns the wall");
+    }
+
+    private static GameObject[] SpawnedWalls()
+    {
+        return GameObject.FindGameObjectWithTag("spawnedObjects").transform
+            .Cast<Transform>()
+            .Where(child => child.name.StartsWith("Wall"))
+            .Select(child => child.gameObject)
+            .ToArray();
+    }
+
+    [UnityTest]
+    public IEnumerator TwoAgentsWithZones_EachTriggersOnlyTheOthersZone()
+    {
+        yield return LoadConfiguration("test_configs/agent_zones/agent_zone_both");
+        TrainingAgent first = _arena.Agents[0];
+        TrainingAgent second = _arena.Agents[1];
+        AgentZone largeZone = AgentZone.Of(first);
+        AgentZone smallZone = AgentZone.Of(second);
+        Assert.AreEqual(3f, largeZone.Radius);
+        Assert.AreEqual(1f, smallZone.Radius);
+        Assert.AreNotSame(largeZone, smallZone);
+        Assert.AreSame(first, largeZone.Volume.Owner);
+        Assert.AreSame(second, smallZone.Volume.Owner);
+        Assert.AreEqual("large", largeZone.Volume.TriggerZoneID);
+        Assert.AreEqual("small", smallZone.Volume.TriggerZoneID);
+        RecordingOperation largeRecorder = Record(largeZone);
+        RecordingOperation smallRecorder = Record(smallZone);
+        yield return SettlePhysics();
+        Assert.IsEmpty(largeRecorder.Executed);
+        Assert.IsEmpty(smallRecorder.Executed);
+
+        /* 3.2m apart: the second agent is inside the large zone (3 + 0.5), the first outside the small one (1 + 0.5) */
+        yield return Teleport(second, first.transform.position.x + 3.2f, first.transform.position.z);
+        CollectionAssert.AreEqual(new[] { second }, largeRecorder.Executed);
+        Assert.IsEmpty(smallRecorder.Executed, "The zones overlap, but the first agent is not inside the small one");
+        CollectionAssert.AreEquivalent(new[] { second }, largeZone.Volume.AgentsInZone);
+        Assert.IsFalse(smallZone.Volume.IsAgentInZone);
+
+        /* 1.2m apart: each is inside the other's zone */
+        yield return Teleport(second, first.transform.position.x + 1.2f, first.transform.position.z);
+        CollectionAssert.AreEqual(new[] { first }, smallRecorder.Executed);
+        Assert.AreEqual(1, largeRecorder.Executed.Count, "The second agent never left the large zone");
+        CollectionAssert.AreEquivalent(new[] { second }, largeZone.Volume.AgentsInZone);
+        CollectionAssert.AreEquivalent(new[] { first }, smallZone.Volume.AgentsInZone);
+
+        /* Apart again: each zone completes for the agent that was in it */
+        yield return Teleport(second, first.transform.position.x + 10f, first.transform.position.z);
+        CollectionAssert.AreEqual(new[] { second }, largeRecorder.Completed);
+        CollectionAssert.AreEqual(new[] { first }, smallRecorder.Completed);
+        Assert.IsFalse(largeZone.Volume.IsAgentInZone);
+        Assert.IsFalse(smallZone.Volume.IsAgentInZone);
+    }
+
+    [UnityTest]
+    public IEnumerator TwoAgentsWithZones_EachIsRewardedOnlyWhileInsideTheOthersZone()
+    {
+        yield return LoadConfiguration("test_configs/agent_zones/agent_zone_both");
+        TrainingAgent first = _arena.Agents[0];
+        TrainingAgent second = _arena.Agents[1];
+        yield return SettlePhysics(5);
+
+        /* Only the second agent is inside a zone */
+        yield return Teleport(second, first.transform.position.x + 3.2f, first.transform.position.z);
+        float firstReward = first.GetCumulativeReward();
+        float secondReward = second.GetCumulativeReward();
+        yield return SettlePhysics(5);
+        Assert.Greater(second.GetCumulativeReward(), secondReward + 0.3f, "The large zone rewards the second agent");
+        Assert.LessOrEqual(first.GetCumulativeReward(), firstReward, "The first agent is in no zone but its own");
+
+        /* Each inside the other's */
+        yield return Teleport(second, first.transform.position.x + 1.2f, first.transform.position.z);
+        firstReward = first.GetCumulativeReward();
+        secondReward = second.GetCumulativeReward();
+        yield return SettlePhysics(5);
+        Assert.Greater(first.GetCumulativeReward(), firstReward + 0.3f, "The small zone rewards the first agent");
+        Assert.Greater(second.GetCumulativeReward(), secondReward + 0.3f, "The large zone still rewards the second agent");
+
+        yield return Teleport(second, first.transform.position.x + 10f, first.transform.position.z);
+        firstReward = first.GetCumulativeReward();
+        secondReward = second.GetCumulativeReward();
+        yield return SettlePhysics(5);
+        Assert.LessOrEqual(first.GetCumulativeReward(), firstReward, "The rewards stop once the agents are apart");
+        Assert.LessOrEqual(second.GetCumulativeReward(), secondReward);
+    }
+
+    [UnityTest]
     public IEnumerator RaySensor_SeesTheAgentInsideItsZone_NotTheZone()
     {
         /* Agent 1 faces agent 0 across 20m; agent 0's 3m zone is between them */
