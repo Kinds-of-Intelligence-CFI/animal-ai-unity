@@ -58,7 +58,8 @@ arenas:
   it stays active in ML-Agents, so it keeps its row in `DecisionSteps` and its episode ends with the others.
 - **Goals, DataZones and spawner buttons react to whichever agent touches them.** A DataZone runs its
   operations once for each agent that enters (and again when that agent leaves), so with two agents inside,
-  they have run twice. A spawner button ignores presses while it's moving, whichever agent presses it.
+  they have run twice. A spawner button ignores presses while it's moving, whichever agent presses it. A
+  goal is removed when an agent collects it, so no other agent can collect it if the episode carries on.
 - **Operations** either act on the agent that triggered them or on the arena, which every agent shares:
 
   | Operation | With several agents |
