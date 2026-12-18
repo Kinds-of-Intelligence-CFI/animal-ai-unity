@@ -359,6 +359,45 @@ public class MultiAgentArenaTests
         Assert.Less(Vector3.Distance(first.transform.position, new Vector3(10, first.transform.position.y, 20)), 0.5f);
     }
 
+    /// <summary>Moves an agent (keeping its height) and gives the physics a few steps to catch up with it.</summary>
+    private static IEnumerator Teleport(TrainingAgent agent, float x, float z)
+    {
+        Rigidbody body = agent.GetComponent<Rigidbody>();
+        body.linearVelocity = Vector3.zero;
+        body.angularVelocity = Vector3.zero;
+        agent.transform.position = new Vector3(x, agent.transform.position.y, z);
+        Physics.SyncTransforms();
+        for (int i = 0; i < 3; i++)
+        {
+            yield return new WaitForFixedUpdate();
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator CollectedGoodGoal_IsRemoved_WhenTheEpisodeCarriesOn()
+    {
+        /* multi_agent_all_goal has one GoodGoal, at (20, 0, 20) */
+        yield return LoadConfiguration("test_configs/multi_agent_all_goal");
+        TrainingAgent first = _arena.Agents[0];
+        TrainingAgent second = _arena.Agents[1];
+        int[] episodeEnds = CountEpisodeEnds(first, second);
+        Assert.AreEqual(1, GameObject.FindGameObjectsWithTag("goodGoal").Length);
+
+        /* Touching the goal: the agent and the goal are both 1 across */
+        yield return Teleport(first, 19.1f, 20f);
+        yield return null;
+
+        Assert.Greater(first.GetCumulativeReward(), 0.5f, "The first agent should have collected the goal");
+        Assert.AreEqual(0, episodeEnds[0], "The episode goes on until the second agent finishes");
+        Assert.AreEqual(0, GameObject.FindGameObjectsWithTag("goodGoal").Length, "A collected goal should be removed");
+
+        /* The second agent goes where the goal was, and finds nothing to collect */
+        float secondRewardBefore = second.GetCumulativeReward();
+        yield return Teleport(second, 20.9f, 20f);
+        Assert.LessOrEqual(second.GetCumulativeReward(), secondRewardBefore);
+        Assert.AreEqual(0, episodeEnds[1]);
+    }
+
     [UnityTest]
     public IEnumerator FinishedAgent_StaysInTheArena_UnderFinishedAgentsFreeze()
     {

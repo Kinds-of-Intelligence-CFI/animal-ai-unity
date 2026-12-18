@@ -98,9 +98,10 @@ public class Goal : Prefab
                 else
                 {
                     agent.UpdateHealth(reward);
-                    gameObject.SetActive(false);
-                    Object.Destroy(gameObject);
                 }
+                /* A collected goal is gone, so no other agent can collect it if the episode carries on */
+                gameObject.SetActive(false);
+                Object.Destroy(gameObject);
             }
             else
             {
