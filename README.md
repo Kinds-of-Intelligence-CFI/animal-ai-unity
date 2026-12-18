@@ -20,7 +20,7 @@ The new `teams` field sets the agent's ML-Agents team (default 0).
 arenas:
   0: !Arena
     timeLimit: 250
-    episodeEnd: any        # optional: "any" (default) or "all"
+    episodeEnd: any        # optional: "any" (default), "all" or an agent index
     items:
     - !Item
       name: Agent
@@ -47,8 +47,10 @@ arenas:
   is fixed for the whole run: every arena that gives agent k a team must give it the same one.
 - **The arena owns the episode.** With `episodeEnd: any`, the episode ends for every agent as soon as one
   agent finishes (runs out of health or completes the arena). With `episodeEnd: all`, an agent that
-  finishes is frozen until every agent has finished. Either way the arena is rebuilt once and all agents
-  start their next episode together. All agents are in one ML-Agents `SimpleMultiAgentGroup`.
+  finishes is frozen until every agent has finished. With an agent index (`episodeEnd: 1`), the episode
+  ends when that agent finishes, and any other agent that finishes first is frozen until then. In every
+  case the arena is rebuilt once and all agents start their next episode together. All agents are in one
+  ML-Agents `SimpleMultiAgentGroup`.
 - **Goals, DataZones and spawner buttons react to whichever agent touches them.** A DataZone runs its
   operations once for each agent that enters (and again when that agent leaves), so with two agents inside,
   they have run twice. A spawner button ignores presses while it's moving, whichever agent presses it.
@@ -58,7 +60,7 @@ arenas:
   |---|---|
   | `grantReward`, `freezeAgent` | Only the triggering agent |
   | `grantContinuousReward` | Each agent in the zone, from when it enters until it leaves |
-  | `endEpisode` | The triggering agent finishes (with the reward); `episodeEnd` then decides whether the episode ends for everyone (`any`) or that agent waits frozen (`all`) |
+  | `endEpisode` | The triggering agent finishes (with the reward); `episodeEnd` then decides whether the episode ends for everyone (`any`, or an agent index naming that agent) or that agent waits frozen (`all`, or an agent index naming another agent) |
   | `toggleObject` | The arena: one object, shared by every agent. On a DataZone, each agent that enters toggles it again |
   | `limitedInvocationsOperation` | One count per button or zone, shared by every agent: `maxInvocations: 3` means 3 in total, not 3 each |
   | `operationFromList` | Picks at random each time; the chosen operation behaves as above |

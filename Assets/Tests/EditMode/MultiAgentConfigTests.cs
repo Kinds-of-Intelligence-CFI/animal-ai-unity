@@ -94,16 +94,77 @@ public class MultiAgentConfigTests
         Assert.AreEqual(EpisodeEndPolicy.All, configurations.configurations[0].episodeEndPolicy);
     }
 
+    private static ArenaConfiguration TwoAgentConfiguration(string episodeEnd)
+    {
+        Arena arena = new Arena { episodeEnd = episodeEnd };
+        arena.items.Add(ItemNamedAgent());
+        arena.items.Add(ItemNamedAgent());
+        ArenasConfigurations configurations = new ArenasConfigurations();
+        configurations.Add(0, arena);
+        return configurations.configurations[0];
+    }
+
+    [TestCase("0", 0)]
+    [TestCase("1", 1)]
+    public void EpisodeEndPolicy_ParsesAnAgentIndex(string value, int expectedAgent)
+    {
+        ArenaConfiguration configuration = TwoAgentConfiguration(value);
+        Assert.AreEqual(EpisodeEndPolicy.Agent, configuration.episodeEndPolicy);
+        Assert.AreEqual(expectedAgent, configuration.episodeEndAgent);
+    }
+
+    [Test]
+    public void EpisodeEndPolicy_AcceptsAgentZero_WhenNoItemIsNamedAgent()
+    {
+        Arena arena = new Arena { episodeEnd = "0" };
+        ArenasConfigurations configurations = new ArenasConfigurations();
+        configurations.Add(0, arena);
+        Assert.AreEqual(EpisodeEndPolicy.Agent, configurations.configurations[0].episodeEndPolicy);
+        Assert.AreEqual(0, configurations.configurations[0].episodeEndAgent);
+    }
+
+    [Test]
+    public void EpisodeEndPolicy_RejectsAnAgentIndexTheArenaDoesNotHave()
+    {
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => TwoAgentConfiguration("2"));
+        StringAssert.Contains("agent 2", exception.Message);
+    }
+
     [TestCase("sometimes")]
     [TestCase("All")]
     [TestCase(" all")]
     [TestCase("")]
     [TestCase(null)]
-    public void EpisodeEndPolicy_RejectsAnythingButExactlyAnyOrAll(string value)
+    [TestCase("-1")]
+    [TestCase("+1")]
+    [TestCase(" 1")]
+    [TestCase("1.0")]
+    public void EpisodeEndPolicy_RejectsAnythingButExactlyAnyAllOrAnAgentIndex(string value)
     {
-        Arena arena = new Arena { episodeEnd = value };
+        Assert.Throws<ArgumentException>(() => TwoAgentConfiguration(value));
+    }
+
+    [Test]
+    public void Deserialize_ReadsAnAgentIndexForEpisodeEnd()
+    {
+        string yaml =
+            @"
+        !ArenaConfig
+        arenas:
+          0: !Arena
+            episodeEnd: 1
+            items:
+            - !Item
+              name: Agent
+            - !Item
+              name: Agent";
+
+        ArenaConfig arenaConfig = _yamlReader.deserializer.Deserialize<ArenaConfig>(yaml);
         ArenasConfigurations configurations = new ArenasConfigurations();
-        Assert.Throws<ArgumentException>(() => configurations.Add(0, arena));
+        configurations.UpdateWithYAML(arenaConfig);
+
+        Assert.AreEqual(EpisodeEndPolicy.Agent, configurations.configurations[0].episodeEndPolicy);
+        Assert.AreEqual(1, configurations.configurations[0].episodeEndAgent);
     }
 
     [Test]

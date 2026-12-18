@@ -325,4 +325,36 @@ public class MultiAgentArenaTests
         Assert.AreEqual(1, episodeEnds[0]);
         Assert.AreEqual(1, episodeEnds[1]);
     }
+
+    [UnityTest]
+    public IEnumerator AgentPolicy_EndsTheEpisodeOnlyWhenTheNamedAgentFinishes()
+    {
+        /* multi_agent_end_agent sets episodeEnd: 1 */
+        yield return LoadConfiguration("test_configs/multi_agent_end_agent");
+        TrainingAgent first = _arena.Agents[0];
+        TrainingAgent second = _arena.Agents[1];
+        int[] episodeEnds = CountEpisodeEnds(first, second);
+
+        first.UpdateHealth(1f, andCompleteArena: true);
+
+        Assert.AreEqual(0, episodeEnds[0], "Agent 0 finishing should not end the episode");
+        Assert.AreEqual(0, episodeEnds[1]);
+
+        second.UpdateHealth(1f, andCompleteArena: true);
+
+        Assert.AreEqual(1, episodeEnds[0]);
+        Assert.AreEqual(1, episodeEnds[1]);
+    }
+
+    [UnityTest]
+    public IEnumerator AgentPolicy_EndsTheEpisodeWhenTheNamedAgentFinishesFirst()
+    {
+        yield return LoadConfiguration("test_configs/multi_agent_end_agent");
+        int[] episodeEnds = CountEpisodeEnds(_arena.Agents[0], _arena.Agents[1]);
+
+        _arena.Agents[1].UpdateHealth(1f, andCompleteArena: true);
+
+        Assert.AreEqual(1, episodeEnds[0], "The other agent's episode should end too");
+        Assert.AreEqual(1, episodeEnds[1]);
+    }
 }

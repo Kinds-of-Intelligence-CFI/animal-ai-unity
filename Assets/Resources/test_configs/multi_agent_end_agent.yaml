@@ -1,0 +1,18 @@
+# Two agents whose episode ends when agent 1 finishes (episodeEnd: 1).
+!ArenaConfig
+arenas:
+  0: !Arena
+    passMark: 0
+    timeLimit: 250
+    episodeEnd: 1
+    items:
+    - !Item
+      name: Agent
+      positions:
+      - !Vector3 {x: 10, y: 0, z: 20}
+      rotations: [0]
+    - !Item
+      name: Agent
+      positions:
+      - !Vector3 {x: 30, y: 0, z: 20}
+      rotations: [0]

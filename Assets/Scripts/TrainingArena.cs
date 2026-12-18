@@ -268,7 +268,8 @@ public class TrainingArena : MonoBehaviour
 
         CancelPendingEpisodeEnd();
         _finishedAgents.Clear();
-        /* Under episodeEnd: all, agents that finished early are frozen waiting for the others */
+        /* Unfreeze agents that were frozen when they finished early. The episode carries on into the
+           next arena, so no episode begins to unfreeze them. */
         foreach (TrainingAgent agent in _activeAgents)
         {
             agent.FreezeAgent(false);
@@ -616,8 +617,8 @@ public class TrainingArena : MonoBehaviour
 
     /// <summary>
     /// Called by an agent when it has finished the current arena (see <see cref="AgentFinishReason"/>).
-    /// Depending on the arena's episode end policy this ends the episode straight away or waits for the
-    /// other agents. A finished agent is frozen until the episode ends.
+    /// Depending on the arena's episode end policy this ends the episode straight away or waits for
+    /// other agents to finish. A finished agent is frozen until the episode ends.
     /// </summary>
     public void OnAgentFinished(TrainingAgent agent, AgentFinishReason reason)
     {
@@ -631,10 +632,9 @@ public class TrainingArena : MonoBehaviour
             && (_arenaConfiguration.passMark == 0 || agent.GetCumulativeReward() >= _arenaConfiguration.passMark);
         _finishedAgents[agent] = passed;
 
-        bool everyoneFinished = _finishedAgents.Count >= _activeAgents.Count;
-        if (_arenaConfiguration.episodeEndPolicy == EpisodeEndPolicy.All && !everyoneFinished)
+        if (!FinishEndsEpisode(agent))
         {
-            /* The others play on, so this agent waits, frozen, until they finish */
+            /* The others play on, so this agent waits, frozen, until the episode ends */
             agent.FreezeAgent(true);
             return;
         }
@@ -680,6 +680,23 @@ public class TrainingArena : MonoBehaviour
             #else
             EndArenaEpisode();
             #endif
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="agent"/> finishing ends the episode under the arena's episode end policy.
+    /// The agent must already be recorded in _finishedAgents.
+    /// </summary>
+    private bool FinishEndsEpisode(TrainingAgent agent)
+    {
+        switch (_arenaConfiguration.episodeEndPolicy)
+        {
+            case EpisodeEndPolicy.All:
+                return _finishedAgents.Count >= _activeAgents.Count;
+            case EpisodeEndPolicy.Agent:
+                return agent.agentIndex == _arenaConfiguration.episodeEndAgent;
+            default:
+                return true;
         }
     }
 

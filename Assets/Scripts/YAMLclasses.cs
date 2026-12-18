@@ -109,7 +109,8 @@ namespace YAMLDefs
 
         /// <summary>
         /// When the arena episode ends in a multi-agent arena: "any" (default) ends the episode for every
-        /// agent as soon as one agent finishes; "all" waits until every agent has finished.
+        /// agent as soon as one agent finishes; "all" waits until every agent has finished; an agent index
+        /// (e.g. 1) ends it when that agent finishes.
         /// </summary>
         public string episodeEnd { get; set; } = "any";
     }

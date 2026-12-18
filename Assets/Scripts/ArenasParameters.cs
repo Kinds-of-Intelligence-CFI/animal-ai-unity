@@ -150,6 +150,8 @@ namespace ArenasParameters
         Any,
         /// The episode ends once every agent has finished; finished agents are frozen until then.
         All,
+        /// The episode ends when one named agent finishes; other agents that finish are frozen until then.
+        Agent,
     }
 
     public class ArenaConfiguration
@@ -165,6 +167,8 @@ namespace ArenasParameters
         public bool mergeNextArena = false;
         public float passMark = 0;
         public EpisodeEndPolicy episodeEndPolicy = EpisodeEndPolicy.Any;
+        /// <summary>Index of the agent whose finish ends the episode under EpisodeEndPolicy.Agent; -1 otherwise.</summary>
+        public int episodeEndAgent = -1;
 
         /// <summary>
         /// The arena's Agent items in order: item k describes agent k. Empty when the arena doesn't
@@ -227,7 +231,7 @@ namespace ArenasParameters
             protoString = yamlArena.ToString();
             randomSeed = yamlArena.randomSeed;
             this.mergeNextArena = yamlArena.mergeNextArena;
-            episodeEndPolicy = ParseEpisodeEndPolicy(yamlArena.episodeEnd);
+            SetEpisodeEnd(yamlArena.episodeEnd);
 
             ValidateAgentTeams();
             ValidateAgentZones();
@@ -277,20 +281,42 @@ namespace ArenasParameters
             }
         }
 
-        private static EpisodeEndPolicy ParseEpisodeEndPolicy(string value)
+        private void SetEpisodeEnd(string value)
         {
             /* Matched exactly, like other YAML strings; an empty value is an error rather than the default */
             switch (value)
             {
                 case "any":
-                    return EpisodeEndPolicy.Any;
+                    episodeEndPolicy = EpisodeEndPolicy.Any;
+                    return;
                 case "all":
-                    return EpisodeEndPolicy.All;
-                default:
-                    throw new ArgumentException(
-                        $"Invalid episodeEnd value '{value}'. Expected 'any' or 'all'."
-                    );
+                    episodeEndPolicy = EpisodeEndPolicy.All;
+                    return;
             }
+
+            /* NumberStyles.None accepts digits only: no sign, whitespace or decimal point */
+            if (
+                !int.TryParse(
+                    value,
+                    System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    out int agentIndex
+                )
+            )
+            {
+                throw new ArgumentException(
+                    $"Invalid episodeEnd value '{value}'. Expected 'any', 'all' or an agent index (e.g. 1)."
+                );
+            }
+            if (agentIndex >= AgentCount)
+            {
+                throw new ArgumentException(
+                    $"episodeEnd names agent {agentIndex}, but the arena has {AgentCount} agent(s), "
+                        + $"with indices 0 to {AgentCount - 1}."
+                );
+            }
+            episodeEndPolicy = EpisodeEndPolicy.Agent;
+            episodeEndAgent = agentIndex;
         }
 
         private void ValidateAgentTeams()
