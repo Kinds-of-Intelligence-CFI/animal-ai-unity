@@ -6,7 +6,7 @@ This repo is for the Unity project for Animal-AI in case you would like to make 
 
 Developed originally using `Unity 2020.3.9f1` and `ML-Agents 2.1.0-exp.1`.
 
-Currently using `Unity 6000.0.23f1` and `ML-Agents 3.0.0`.
+Currently using `Unity 6000.0.85f2` and `ML-Agents 4.0.0`.
 
 ## Multiple agents
 
